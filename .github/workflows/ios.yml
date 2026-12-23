@@ -1,0 +1,30 @@
+name: Build IPA
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+jobs:
+  ipa:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install
+      - run: npx cap add ios
+      - name: App icon and permission
+        run: |
+          cp icon.png "ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png"
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string 'Save your exported videos to Photos.'" ios/App/App/Info.plist
+      - name: Build unsigned app
+        run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Package IPA
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qr VYRO-Studio-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VYRO-Studio-ipa
+          path: VYRO-Studio-unsigned.ipa
